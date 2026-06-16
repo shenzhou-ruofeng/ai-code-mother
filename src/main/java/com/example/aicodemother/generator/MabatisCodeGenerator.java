@@ -14,7 +14,7 @@ import java.util.Map;
  */
 public class MabatisCodeGenerator {
     //需要生成代码的表名
-    public static final String[] TABLE_NAMES={"user"};
+    public static final String[] TABLE_NAMES={"app"};
 
     public static void main(String[] args) {
         //获取数据元信息
