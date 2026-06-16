@@ -5,7 +5,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.example.aicodemother.exception.BusinessException;
 import com.example.aicodemother.exception.ErrorCode;
-import com.example.aicodemother.model.dto.UserQueryRequest;
+import com.example.aicodemother.model.dto.user.UserQueryRequest;
 import com.example.aicodemother.model.entity.User;
 import com.example.aicodemother.mapper.UserMapper;
 import com.example.aicodemother.model.enums.UserRoleEnum;
