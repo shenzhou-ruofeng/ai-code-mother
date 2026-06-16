@@ -7,20 +7,26 @@ import com.example.aicodemother.constant.AppConstant;
 import com.example.aicodemother.exception.BusinessException;
 import com.example.aicodemother.exception.ErrorCode;
 import com.example.aicodemother.mapper.AppMapper;
-import com.example.aicodemother.model.dto.AppAddRequest;
-import com.example.aicodemother.model.dto.AppEditRequest;
-import com.example.aicodemother.model.dto.AppQueryRequest;
-import com.example.aicodemother.model.dto.AppUpdateRequest;
+import com.example.aicodemother.model.dto.app.AppAddRequest;
+import com.example.aicodemother.model.dto.app.AppEditRequest;
+import com.example.aicodemother.model.dto.app.AppQueryRequest;
+import com.example.aicodemother.model.dto.app.AppUpdateRequest;
 import com.example.aicodemother.model.entity.App;
+import com.example.aicodemother.model.entity.User;
 import com.example.aicodemother.model.vo.AppVO;
+import com.example.aicodemother.model.vo.UserVO;
 import com.example.aicodemother.service.AppService;
+import com.example.aicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +37,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppService {
+    @Resource
+    private UserService userService;
 
     @Override
     public Long createApp(AppAddRequest appAddRequest, Long userId) {
@@ -94,6 +102,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         return this.removeById(appId);
     }
 
+
     @Override
     public AppVO getAppVO(App app) {
         if (app == null) {
@@ -101,18 +110,36 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         }
         AppVO appVO = new AppVO();
         BeanUtil.copyProperties(app, appVO);
+        // 关联查询用户信息
+        Long userId = app.getUserId();
+        if (userId != null) {
+            User user = userService.getById(userId);
+            UserVO userVO = userService.getUserVO(user);
+            appVO.setUser(userVO);
+        }
         return appVO;
     }
+
 
     @Override
     public List<AppVO> getAppVOList(List<App> appList) {
         if (CollUtil.isEmpty(appList)) {
             return new ArrayList<>();
         }
-        return appList.stream()
-                .map(this::getAppVO)
-                .collect(Collectors.toList());
+        // 批量获取用户信息，避免 N+1 查询问题
+        Set<Long> userIds = appList.stream()
+                .map(App::getUserId)
+                .collect(Collectors.toSet());
+        Map<Long, UserVO> userVOMap = userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, userService::getUserVO));
+        return appList.stream().map(app -> {
+            AppVO appVO = getAppVO(app);
+            UserVO userVO = userVOMap.get(app.getUserId());
+            appVO.setUser(userVO);
+            return appVO;
+        }).collect(Collectors.toList());
     }
+
 
     @Override
     public Page<AppVO> getMyAppVOPage(AppQueryRequest appQueryRequest, Long userId) {
@@ -196,20 +223,25 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         }
         Long id = appQueryRequest.getId();
         String appName = appQueryRequest.getAppName();
-        Long userId = appQueryRequest.getUserId();
+        String cover = appQueryRequest.getCover();
+        String initPrompt = appQueryRequest.getInitPrompt();
         String codeGenType = appQueryRequest.getCodeGenType();
         String deployKey = appQueryRequest.getDeployKey();
         Integer priority = appQueryRequest.getPriority();
+        Long userId = appQueryRequest.getUserId();
         String sortField = appQueryRequest.getSortField();
         String sortOrder = appQueryRequest.getSortOrder();
         return QueryWrapper.create()
                 .eq("id", id)
-                .eq("userId", userId)
+                .like("appName", appName)
+                .like("cover", cover)
+                .like("initPrompt", initPrompt)
                 .eq("codeGenType", codeGenType)
                 .eq("deployKey", deployKey)
                 .eq("priority", priority)
-                .like("appName", appName)
+                .eq("userId", userId)
                 .orderBy(sortField, "ascend".equals(sortOrder));
     }
+
 
 }

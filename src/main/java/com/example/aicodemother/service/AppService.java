@@ -1,9 +1,9 @@
 package com.example.aicodemother.service;
 
-import com.example.aicodemother.model.dto.AppAddRequest;
-import com.example.aicodemother.model.dto.AppEditRequest;
-import com.example.aicodemother.model.dto.AppQueryRequest;
-import com.example.aicodemother.model.dto.AppUpdateRequest;
+import com.example.aicodemother.model.dto.app.AppAddRequest;
+import com.example.aicodemother.model.dto.app.AppEditRequest;
+import com.example.aicodemother.model.dto.app.AppQueryRequest;
+import com.example.aicodemother.model.dto.app.AppUpdateRequest;
 import com.example.aicodemother.model.entity.App;
 import com.example.aicodemother.model.vo.AppVO;
 import com.mybatisflex.core.paginate.Page;
@@ -111,5 +111,6 @@ public interface AppService extends IService<App> {
      * @return 查询包装器
      */
     QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest);
+
 
 }

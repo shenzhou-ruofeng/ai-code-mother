@@ -1,4 +1,4 @@
-package com.example.aicodemother.model.dto;
+package com.example.aicodemother.model.dto.app;
 
 import com.example.aicodemother.common.PageRequest;
 import lombok.Data;
@@ -21,9 +21,14 @@ public class AppQueryRequest extends PageRequest implements Serializable {
     private String appName;
 
     /**
-     * 创建用户id
+     * 应用封面
      */
-    private Long userId;
+    private String cover;
+
+    /**
+     * 应用初始化的 prompt
+     */
+    private String initPrompt;
 
     /**
      * 代码生成类型（枚举）
@@ -40,5 +45,11 @@ public class AppQueryRequest extends PageRequest implements Serializable {
      */
     private Integer priority;
 
+    /**
+     * 创建用户id
+     */
+    private Long userId;
+
     private static final long serialVersionUID = 1L;
 }
+

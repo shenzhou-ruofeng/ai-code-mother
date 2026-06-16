@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 
 /**
- * 脱敏后的应用信息
+ * 应用封装类
  */
 @Data
 public class AppVO implements Serializable {
@@ -67,5 +67,14 @@ public class AppVO implements Serializable {
      */
     private LocalDateTime updateTime;
 
+    /**
+     * 创建用户信息
+     */
+    private UserVO userVO;
+
     private static final long serialVersionUID = 1L;
+
+
+    public void setUser(UserVO userVO) {
+    }
 }

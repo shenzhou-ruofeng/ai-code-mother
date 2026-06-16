@@ -1,4 +1,4 @@
-package com.example.aicodemother.model.dto;
+package com.example.aicodemother.model.dto.app;
 
 import lombok.Data;
 
