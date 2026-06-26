@@ -51,7 +51,7 @@
 <script lang="ts" setup>
 import { SmileOutlined, DownOutlined } from '@ant-design/icons-vue';
 import {computed, onMounted, reactive, ref} from "vue";
-import {listUserVoByPage} from "@/api/userController.ts";
+import {listUserVoByPage, deleteUser} from "@/api/userController.ts";
 import {message} from "ant-design-vue";
 import dayjs from "dayjs";
 import {useLoginUserStore} from "@/stores/loginUser.ts";
@@ -167,4 +167,15 @@ onMounted(() => {
 })
 
 </script>
+
+<style scoped>
+#userManagePage {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+}
+</style>
 

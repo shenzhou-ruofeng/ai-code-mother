@@ -60,6 +60,11 @@ const originItems = [
     title: '主页',
   },
   {
+    key: '/admin/appManage',
+    label: '应用管理',
+    title: '应用管理',
+  },
+  {
     key: '/admin/userManage',
     label: '用户管理',
     title: '用户管理',
@@ -69,11 +74,6 @@ const originItems = [
     label: '关于',
     title: '关于我们',
   },
-  // {
-  //   key: 'others',
-  //   label: h('a', { href: 'https://www.codefather.cn', target: '_blank' }, '编程导航'),
-  //   title: '编程导航',
-  // },
 ]
 
 // 过滤菜单项
@@ -95,10 +95,8 @@ const antMenuItems = computed<MenuProps['items']>(() => filterMenus(originItems)
 
 
 function handleMenuClick({ key }: { key: string }) {
-  const item = props.menuItems.find((i) => i.key === key)
-  if (item) {
-    router.push(item.path)
-  }
+  // originItems 的 key 就是路由路径，直接跳转
+  router.push(key)
 }
 </script>
 
@@ -148,20 +146,23 @@ function handleMenuClick({ key }: { key: string }) {
 
 <style scoped>
 .global-header {
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.06);
   padding: 0 24px;
   position: sticky;
   top: 0;
   z-index: 100;
   height: 64px;
   line-height: 64px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 .header-inner {
   display: flex;
   align-items: center;
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 

@@ -64,7 +64,13 @@ const handleSubmit = async (values: any) => {
 <style>
 #userLoginPage {
   max-width: 360px;
-  margin: 0 auto;
+  margin: 40px auto 0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  padding: 32px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 .title {

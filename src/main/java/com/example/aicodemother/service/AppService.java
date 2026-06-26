@@ -5,10 +5,12 @@ import com.example.aicodemother.model.dto.app.AppEditRequest;
 import com.example.aicodemother.model.dto.app.AppQueryRequest;
 import com.example.aicodemother.model.dto.app.AppUpdateRequest;
 import com.example.aicodemother.model.entity.App;
+import com.example.aicodemother.model.entity.User;
 import com.example.aicodemother.model.vo.AppVO;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -20,6 +22,23 @@ import java.util.List;
  */
 public interface AppService extends IService<App> {
 
+    /**
+     *通过聊天生成应用代码
+     *
+     * @param appId 应用id
+     * @param userMessage 用户提示词
+     * @param loginUser 当前登录用户
+     */
+    Flux<String> chatToGenCode(Long appId, String userMessage, User loginUser);
+
+
+    /**
+     * 应用部署
+     * @param appId 应用id
+     * @param loginUser 当前登录用户
+     * @return 可访问的部署地址
+     */
+    String deployApp(Long appId,User loginUser);
     /**
      * 创建应用
      *

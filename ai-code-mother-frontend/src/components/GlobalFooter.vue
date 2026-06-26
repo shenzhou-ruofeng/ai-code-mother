@@ -13,14 +13,16 @@
 <style scoped>
 .global-footer {
   text-align: center;
-  background: #f0f2f5;
+  background: rgba(240, 242, 245, 0.6);
+  backdrop-filter: blur(8px);
   padding: 16px 24px;
-  color: rgba(0, 0, 0, 0.65);
+  color: rgba(0, 0, 0, 0.55);
   font-size: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 .footer-content a {
-  color: #1677ff;
+  color: #00b894;
   text-decoration: none;
   font-weight: 500;
 }
