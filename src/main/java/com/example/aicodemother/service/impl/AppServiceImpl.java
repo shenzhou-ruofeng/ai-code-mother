@@ -7,6 +7,8 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.example.aicodemother.constant.AppConstant;
 import com.example.aicodemother.core.AiCodeGeneratorFacade;
+import com.example.aicodemother.core.parser.CodeParserExecutor;
+import com.example.aicodemother.core.saver.CodeFileSaverExecutor;
 import com.example.aicodemother.exception.BusinessException;
 import com.example.aicodemother.exception.ErrorCode;
 import com.example.aicodemother.exception.ThrowUtils;
@@ -18,18 +20,22 @@ import com.example.aicodemother.model.dto.app.AppUpdateRequest;
 import com.example.aicodemother.model.entity.App;
 import com.example.aicodemother.model.entity.User;
 import com.example.aicodemother.model.enums.CodeGenTypeEnum;
+import com.example.aicodemother.model.enums.MessageTypeEnum;
 import com.example.aicodemother.model.vo.AppVO;
 import com.example.aicodemother.model.vo.UserVO;
 import com.example.aicodemother.service.AppService;
+import com.example.aicodemother.service.ChatHistoryService;
 import com.example.aicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.io.File;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,12 +49,15 @@ import java.util.stream.Collectors;
  * @author <a href="https://github.com/shenzhou_ruofeng">程序员若风</a>
  * @since yyyy-MM-dd
  */
+@Slf4j
 @Service
 public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppService {
     @Resource
     private UserService userService;
     @Resource
     private AiCodeGeneratorFacade   aiCodeGeneratorFacade;
+    @Resource
+    private ChatHistoryService chatHistoryService;
 
     @Override
     public Flux<String> chatToGenCode(Long appId, String userMessage, User loginUser) {
@@ -69,9 +78,25 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         if (codeGenType==null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "应用代码生成类型错误");
         }
-        //5.调用AI生成代码
-        Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(userMessage, CodeGenTypeEnum.getEnumByValue(codeGenType),appId);
-            return codeStream;
+        //5.在调用AI前，先保存用户消息到数据库中
+        chatHistoryService.saveUserMessage(appId, loginUser.getId(), userMessage, MessageTypeEnum.USER.getValue());
+        //6.调用AI生成代码（SSE流式返回）
+        Flux<String> contentFlux = aiCodeGeneratorFacade.generateAndSaveCodeStream(userMessage, CodeGenTypeEnum.getEnumByValue(codeGenType),appId);
+         //7.收集AI相应的内容，并且在完成后保存记录到对话历史
+        StringBuilder aiResponseBuilder = new StringBuilder();
+        return  contentFlux.map(chunk-> {
+            //实时收集AI相应的内容
+            aiResponseBuilder.append(chunk);
+            return chunk;
+        }).doOnComplete(() -> {
+            //流式返回完成后，保存AI消息到对话历史中
+            String aiResponse = aiResponseBuilder.toString();
+            chatHistoryService.saveAiMessage(appId, loginUser.getId(), aiResponse, MessageTypeEnum.AI.getValue());
+        }).doOnError(error->{
+            //流式返回出错时，保存错误信息到数据库中
+            String errorMessage= "AI回复失败："+error.getMessage();
+            chatHistoryService.saveAiMessage(appId, loginUser.getId(), errorMessage, MessageTypeEnum.ERROR.getValue());
+        });
     }
 
     @Override
@@ -179,6 +204,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         if (!oldApp.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权删除该应用");
         }
+        // 先删除该应用的对话历史
+        chatHistoryService.deleteByAppId(appId);
+        // 再删除应用
         return this.removeById(appId);
     }
 
@@ -267,6 +295,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         if (oldApp == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "应用不存在");
         }
+        // 先删除该应用的对话历史
+        chatHistoryService.deleteByAppId(id);
+        // 再删除应用
         return this.removeById(id);
     }
 
@@ -323,7 +354,33 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
                 .orderBy(sortField, "ascend".equals(sortOrder));
     }
 
+    /**
+     * 删除应用时，关联删除对话历史
+     * @param appId
+     * @return
+     */
+    @Override
+    public boolean removeById(Serializable id) {
+        if(id==null) {
+        return false;
+        }
+        Long appId = Long.valueOf(id.toString());
+        if(appId<=0) {
+            return false;
+        }
+        try{
+            chatHistoryService.deleteByAppId(appId);
+        }catch (Exception e){
+            log.error("删除应用关联的对话历史失败：{}", e.getMessage());
+        }
+        return super.removeById(id);
+        }
+
+    }
 
 
 
-}
+
+
+
+
