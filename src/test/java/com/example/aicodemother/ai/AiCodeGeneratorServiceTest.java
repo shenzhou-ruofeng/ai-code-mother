@@ -15,7 +15,7 @@ class AiCodeGeneratorServiceTest {
 
     @Test
     void generateHtmlCode() {
-        HtmlCodeResult result   =aiCodeGeneratorService.generateHtmlCode(1,"做个程序员若风的个人博客网站，包含首页、关于我、博客列表和联系方式四个页面");
+        HtmlCodeResult result   =aiCodeGeneratorService.generateHtmlCode("做个程序员若风的个人博客网站，包含首页、关于我、博客列表和联系方式四个页面");
         Assertions.assertNotNull(result);
     }
 
