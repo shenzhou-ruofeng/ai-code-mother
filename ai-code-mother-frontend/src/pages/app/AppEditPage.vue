@@ -10,7 +10,7 @@ import {
   updateApp,
   updateAppByAdmin,
 } from '@/api/appController'
-import { uploadFile } from '@/api/staticResourceController'
+import { uploadFile } from '@/api/fileController'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { getCodeGenTypeLabel } from '@/constants/codeGenType'
 

@@ -24,35 +24,18 @@ const doLogout = async () => {
 
 //获取登录用户状态
 const loginUserStore = useLoginUserStore();
-export interface HeaderMenuItem {
-  key: string
-  label: string
-  path: string
-}
 
 const props = defineProps<{
   title: string
-  menuItems: HeaderMenuItem[]
 }>()
 
 const router = useRouter()
 const route = useRoute()
 
 const selectedKeys = computed(() => {
-  const currentItem = props.menuItems.find((item) => item.path === route.path)
+  const currentItem = originItems.find((item) => item.key === route.path)
   return currentItem ? [currentItem.key] : []
 })
-
-// const antMenuItems = computed<MenuProps['items']>(() =>
-//   props.menuItems.map((item) => ({
-//     key: item.key,
-//     label: item.label,
-//   }))
-// )
-
-
-
-// 菜单配置项
 const originItems = [
   {
     key: '/',
@@ -63,6 +46,11 @@ const originItems = [
     key: '/admin/appManage',
     label: '应用管理',
     title: '应用管理',
+  },
+  {
+    key: '/admin/chatManage',
+    label: '对话管理',
+    title: '对话管理',
   },
   {
     key: '/admin/userManage',
@@ -146,23 +134,20 @@ function handleMenuClick({ key }: { key: string }) {
 
 <style scoped>
 .global-header {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.06);
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   padding: 0 24px;
   position: sticky;
   top: 0;
   z-index: 100;
   height: 64px;
   line-height: 64px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 .header-inner {
   display: flex;
   align-items: center;
-  max-width: 1400px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 

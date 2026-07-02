@@ -5,9 +5,13 @@ export default {
   serversPath: './src',
   // 增加钩子，将 int64 强制转为 string
   hook: {
-    customType: {
-      // 将 integer/int64 映射为 string
-      'integer/int64': 'string',
+    customType: (originType) => {
+      // 如果原始类型为 integer/int64，则映射为 string
+      if (originType === 'integer/int64') {
+        return 'string';
+      }
+      // 其他类型保持原样返回
+      return originType;
     },
   },
 };

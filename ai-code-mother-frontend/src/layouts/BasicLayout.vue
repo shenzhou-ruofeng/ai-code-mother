@@ -1,16 +1,10 @@
 <script setup lang="ts">
-import type { HeaderMenuItem } from '@/components/GlobalHeader.vue'
 import GlobalHeader from '@/components/GlobalHeader.vue'
 import GlobalFooter from '@/components/GlobalFooter.vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 const siteTitle = '智搭 AI零代码应用生成平台'
-
-const menuItems: HeaderMenuItem[] = [
-  { key: 'home', label: '首页', path: '/' },
-  { key: 'about', label: '关于', path: '/about' },
-]
 
 // 是否隐藏布局（对话页面不需要默认布局）
 const hideLayout = route.meta.hideLayout === true
@@ -22,7 +16,7 @@ const hideLayout = route.meta.hideLayout === true
 
   <!-- 其他页面：显示默认布局 -->
   <a-layout v-else class="basic-layout">
-    <GlobalHeader :title="siteTitle" :menu-items="menuItems" />
+    <GlobalHeader :title="siteTitle" />
 
     <a-layout-content class="basic-layout-content">
       <RouterView />
@@ -39,6 +33,7 @@ const hideLayout = route.meta.hideLayout === true
   flex-direction: column;
   background: #eef1f5;
   position: relative;
+  z-index: 1;
   overflow-x: hidden;
 }
 
@@ -85,10 +80,7 @@ const hideLayout = route.meta.hideLayout === true
   100% { transform: translate(40px, -40px) scale(0.95); opacity: 0.7; }
 }
 
-.basic-layout > * {
-  position: relative;
-  z-index: 1;
-}
+
 
 .basic-layout-content {
   flex: 1;
@@ -97,6 +89,8 @@ const hideLayout = route.meta.hideLayout === true
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
+  position: relative;
+  z-index: 1;
 }
 
 @media (max-width: 768px) {

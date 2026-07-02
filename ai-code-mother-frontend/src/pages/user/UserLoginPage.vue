@@ -61,7 +61,7 @@ const handleSubmit = async (values: any) => {
 
 
 </script>
-<style>
+<style scoped>
 #userLoginPage {
   max-width: 360px;
   margin: 40px auto 0;

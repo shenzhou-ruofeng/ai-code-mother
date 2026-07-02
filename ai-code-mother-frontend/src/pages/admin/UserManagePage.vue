@@ -17,14 +17,6 @@
   </div>
 
   <a-table :columns="columns" :data-source="data" :pagination="pagination" @change="doTableChange">
-    <template #headerCell="{ column }">
-      <template v-if="column.key === 'name'">
-        <span>
-          <smile-outlined />
-          Name
-        </span>
-      </template>
-    </template>
 
     <template #bodyCell="{ column, record }">
       <template v-if="column.dataIndex === 'userAvatar'">
@@ -49,7 +41,6 @@
   </a-table>
 </template>
 <script lang="ts" setup>
-import { SmileOutlined, DownOutlined } from '@ant-design/icons-vue';
 import {computed, onMounted, reactive, ref} from "vue";
 import {listUserVoByPage, deleteUser} from "@/api/userController.ts";
 import {message} from "ant-design-vue";

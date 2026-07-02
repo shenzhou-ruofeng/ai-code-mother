@@ -8,6 +8,7 @@ import {
   chatToGenCode,
   deleteApp,
 } from '@/api/appController'
+import { listAppChatHistoryByPage } from '@/api/chatHistoryController'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { getCodeGenTypeLabel } from '@/constants/codeGenType'
 import aiAvatar from '@/assets/aiAvatar.png'
@@ -68,10 +69,18 @@ interface ChatMessage {
   content: string
   loading?: boolean
   streaming?: boolean
+  id?: number
+  createTime?: string
 }
 const messages = ref<ChatMessage[]>([])
 const userMessage = ref('')
+const textareaKey = ref(0)
 const sending = ref(false)
+
+// 历史消息加载相关
+const hasMoreHistory = ref(true)
+const loadingHistory = ref(false)
+const firstCursor = ref<string>('') // 第一条消息的创建时间，作为游标
 
 // AI 回复流式内容
 const aiStreamingContent = ref('')
@@ -79,6 +88,7 @@ const isStreaming = ref(false)
 
 // 网页预览
 const previewUrl = ref('')
+const previewKey = ref(0)
 const showPreview = ref(false)
 const previewLoading = ref(false)
 
@@ -116,18 +126,93 @@ const doDeleteApp = async () => {
   }
 }
 
+// 加载历史消息（游标分页）
+const loadHistoryMessages = async (isLoadMore = false) => {
+  if (loadingHistory.value) return
+  loadingHistory.value = true
+  
+  try {
+    const pageSize = 10
+    const params: API.ChatHistoryQueryRequest = {
+      appId: appId.value as any,  // 使用字符串类型，避免雪花ID精度丢失
+      pageSize,
+      sortField: 'createTime',
+      sortOrder: 'descend', // 降序获取最新的
+    }
+    
+    // 如果是加载更多，使用游标
+    if (isLoadMore && firstCursor.value) {
+      params.localCreateTime = firstCursor.value as any
+    }
+    
+    const res = await listAppChatHistoryByPage(params)
+    
+    if (res.data.code === 0 && res.data.data) {
+      const records = res.data.data.records || []
+      
+      // 转换为前端消息格式（需要反转为升序）
+      const newMessages: ChatMessage[] = records
+        .map((item: API.ChatHistoryVO) => ({
+          id: item.id,
+          role: (item.messageType === 'user' ? 'user' : 'ai') as 'user' | 'ai',
+          content: item.message || '',
+          createTime: item.createTime,
+        }))
+        .reverse() // 反转为升序
+      
+      if (isLoadMore) {
+        // 加载更多：添加到列表前面
+        messages.value = [...newMessages, ...messages.value]
+      } else {
+        // 首次加载：直接赋值
+        messages.value = newMessages
+      }
+      
+      // 更新游标（第一条消息的创建时间）
+      if (newMessages.length > 0) {
+        firstCursor.value = newMessages[0].createTime || ''
+      }
+      
+      // 判断是否还有更多
+      const totalRow = res.data.data.totalRow || 0
+      hasMoreHistory.value = messages.value.length < totalRow
+    }
+  } catch (error) {
+    console.error('加载历史消息失败:', error)
+    message.error('加载历史消息失败')
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+// 加载更多历史消息
+const loadMoreHistory = async () => {
+  await loadHistoryMessages(true)
+}
+
 // 获取应用信息
 const fetchAppInfo = async (skipInitPrompt = false) => {
   loading.value = true
   const res = await getAppVoById({ id: appId.value })
   if (res.data.code === 0 && res.data.data) {
     appInfo.value = res.data.data
+    
     if (isViewMode.value) {
       // 浏览模式：直接展示网页预览，不发送对话
       showWebPreview()
-    } else if (!skipInitPrompt && appInfo.value.initPrompt) {
-      // 对话模式：如果有初始提示词，自动发送
-      await sendMessage(appInfo.value.initPrompt, true)
+    } else {
+      // 对话模式：先加载历史消息
+      await loadHistoryMessages(false)
+      
+      // 如果是自己的 app，并且没有对话历史，才自动发送初始消息
+      if (!skipInitPrompt && isOwnerOrAdmin.value && messages.value.length === 0 && appInfo.value.initPrompt) {
+        await sendMessage(appInfo.value.initPrompt, true)
+      }
+      
+      // 如果有至少 2 条对话记录，展示网页预览
+      if (messages.value.length >= 2) {
+        showWebPreview()
+      }
     }
   } else {
     message.error('获取应用信息失败')
@@ -135,8 +220,15 @@ const fetchAppInfo = async (skipInitPrompt = false) => {
   loading.value = false
 }
 
+// 处理 Enter 发送（通过 Vue 3 fallthrough 在原生 textarea 上拦截 keydown）
+// .prevent 修饰符阻止浏览器插入换行，.exact 确保 Shift+Enter 仍可换行
+const handleEnterSend = () => {
+  sendMessage()
+}
+
 // 发送消息
 const sendMessage = async (text?: string, isInit = false) => {
+  if (sending.value) return
   const msg = text || userMessage.value.trim()
   if (!msg) {
     message.warning('请输入消息')
@@ -144,6 +236,8 @@ const sendMessage = async (text?: string, isInit = false) => {
   }
   if (!isInit) {
     userMessage.value = ''
+    // 强制 Vue 重建 textarea 组件，彻底清除 ant-design-vue 内部状态
+    textareaKey.value++
   }
 
   // 添加用户消息
@@ -247,11 +341,13 @@ const sendMessage = async (text?: string, isInit = false) => {
   }
 }
 
-// 展示网页预览
+// 展示网页预览（每次调用强制刷新 iframe）
 const showWebPreview = () => {
   const app = appInfo.value
   if (app.codeGenType && app.id) {
-    previewUrl.value = `${import.meta.env.VITE_API_BASE_URL}/static/${app.codeGenType}_${app.id}/`
+    // 递增 key 强制 Vue 重建 iframe，时间戳防止浏览器缓存
+    previewKey.value++
+    previewUrl.value = `${import.meta.env.VITE_API_BASE_URL}/static/${app.codeGenType}_${app.id}/?t=${Date.now()}`
     showPreview.value = true
   }
 }
@@ -381,9 +477,20 @@ onMounted(() => {
       <!-- 左侧对话区域 -->
       <div class="chat-left">
         <div class="chat-messages" ref="chatContainerRef">
+          <!-- 加载更多历史消息 -->
+          <div v-if="hasMoreHistory" class="load-more-container">
+            <a-button 
+              type="link" 
+              :loading="loadingHistory"
+              @click="loadMoreHistory"
+            >
+              加载更多历史消息
+            </a-button>
+          </div>
+          
           <div
             v-for="(msg, index) in messages"
-            :key="index"
+            :key="msg.id || index"
             :class="['message-item', msg.role === 'user' ? 'user-message' : 'ai-message']"
           >
             <div v-if="msg.role === 'ai'" class="message-avatar ai-avatar">
@@ -418,13 +525,14 @@ onMounted(() => {
           </div>
           <div class="chat-input-wrapper" :class="{ 'input-disabled': isReadOnly }">
             <a-textarea
+              :key="textareaKey"
               v-model:value="userMessage"
               class="chat-input"
               :rows="2"
               placeholder="请描述你想生成的网站，越详细效果越好哦"
               :auto-size="{ minRows: 2, maxRows: 4 }"
-              @press-enter="sendMessage()"
               :disabled="sending || isReadOnly"
+              @keydown.enter.exact.prevent="handleEnterSend"
             />
             <div class="chat-input-actions">
               <div />
@@ -456,9 +564,11 @@ onMounted(() => {
         </div>
         <div v-if="showPreview" class="preview-container">
           <iframe
+            :key="previewKey"
             :src="previewUrl"
             class="preview-iframe"
             frameborder="0"
+            scrolling="auto"
           ></iframe>
         </div>
         <div v-else class="preview-empty">
@@ -612,6 +722,12 @@ onMounted(() => {
   padding: 16px;
 }
 
+.load-more-container {
+  text-align: center;
+  padding: 8px 0;
+  margin-bottom: 8px;
+}
+
 .message-item {
   display: flex;
   gap: 10px;
@@ -682,7 +798,7 @@ onMounted(() => {
 }
 
 .message-text {
-  white-space: pre-wrap;
+  /* 使用默认 normal，marked.parse 输出的 HTML 自带标签处理换行 */
 }
 
 .message-text :deep(.code-block) {
@@ -862,11 +978,15 @@ onMounted(() => {
 
 .preview-container {
   flex: 1;
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .preview-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   border: none;
