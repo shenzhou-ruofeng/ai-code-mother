@@ -22,6 +22,9 @@ import com.example.aicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -227,6 +230,40 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     }
 
     @Override
+    public int loadChatHisdtoryToMemory(Long appId, MessageWindowChatMemory chatMemory,int maxCount){
+        try{
+            QueryWrapper queryWrapper = QueryWrapper.create()
+                    .eq(ChatHistory::getAppId, appId)
+                    .orderBy(ChatHistory::getCreateTime, false)
+                    .limit(1, maxCount);
+            List<ChatHistory> chatHistoryList = this.list(queryWrapper);
+            if(CollUtil.isEmpty(chatHistoryList)){
+                return 0;
+            }
+            //反转列表，确保按照时间正序（老的在前，新的在后）
+            chatHistoryList = chatHistoryList.reversed();
+            //按照时间顺序将消息添加到记忆中
+            int loadedCount = 0;
+            //先清理历史缓存，防止重复加载
+            chatMemory.clear();
+            for(ChatHistory chatHistory : chatHistoryList){
+                String messageType = chatHistory.getMessageType();
+                String message = chatHistory.getMessage();
+                if(MessageTypeEnum.USER.getValue().equals(messageType)){
+                    chatMemory.add(UserMessage.from(message));
+                }else if(MessageTypeEnum.AI.getValue().equals(messageType)){
+                    chatMemory.add(AiMessage.from(message));
+                }
+                loadedCount++;
+            }
+            log.info("成功为应用ID {} 加载 {} 条历史对话到内存中", appId, loadedCount);
+            return loadedCount;
+        }catch (Exception e){
+            log.error("加载历史对话失败，appId：{}，error：{}", appId, e.getMessage(),e);
+            return 0;
+        }
+    }
+    @Override
     public QueryWrapper getQueryWrapper(ChatHistoryQueryRequest chatHistoryQueryRequest) {
         if (chatHistoryQueryRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求参数为空");
@@ -235,30 +272,31 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         Long appId = chatHistoryQueryRequest.getAppId();
         String messageType = chatHistoryQueryRequest.getMessageType();
         Long userId = chatHistoryQueryRequest.getUserId();
-        String cursorTime = String.valueOf(chatHistoryQueryRequest.getLocalCreateTime());
+        LocalDateTime cursorTime = chatHistoryQueryRequest.getLocalCreateTime();
         String sortField = chatHistoryQueryRequest.getSortField();
         String sortOrder = chatHistoryQueryRequest.getSortOrder();
 
         QueryWrapper queryWrapper = QueryWrapper.create()
-                .eq("appId", appId)
-                .eq("messageType", messageType)
-                .eq("userId", userId);
+                .eq(ChatHistory::getAppId, appId);
+        
+        // 只对非空字段添加查询条件，避免生成 message_type = NULL 的错误SQL
+        if (StrUtil.isNotBlank(messageType)) {
+            queryWrapper.eq(ChatHistory::getMessageType, messageType);
+        }
+        if (userId != null) {
+            queryWrapper.eq(ChatHistory::getUserId, userId);
+        }
 
         // 游标查询：加载更早的历史记录（createTime 小于游标时间）
-        if (StrUtil.isNotBlank(cursorTime)) {
-            try {
-                LocalDateTime cursor = LocalDateTime.parse(cursorTime);
-                queryWrapper.lt("createTime", cursor);
-            } catch (Exception e) {
-                log.error("游标时间解析失败: {}", cursorTime, e);
-            }
+        if (cursorTime != null) {
+            queryWrapper.lt(ChatHistory::getCreateTime, cursorTime);
         }
 
         // 排序
-        if (StrUtil.isNotBlank(sortField) ) {
+        if (StrUtil.isNotBlank(sortField)) {
             queryWrapper.orderBy(sortField, "ascend".equals(sortOrder));
-        }else {
-            queryWrapper.orderBy("createTime", false);
+        } else {
+            queryWrapper.orderBy(ChatHistory::getCreateTime, false);
         }
         return queryWrapper;
     }

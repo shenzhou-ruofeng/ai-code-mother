@@ -7,6 +7,7 @@ import com.example.aicodemother.model.vo.ChatHistoryVO;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 
 import java.util.List;
 
@@ -100,6 +101,16 @@ public interface ChatHistoryService extends IService<ChatHistory> {
      * @return 脱敏后的对话历史列表
      */
     List<ChatHistoryVO> getChatHistoryVOList(List<ChatHistory> chatHistoryList);
+
+    /**
+     * 获取脱敏后的对话历史列表
+     *
+     * @param appId
+     * @param chatMemory
+     * @param maxCount
+     * @return 加载成功的条数
+     */
+    int loadChatHisdtoryToMemory(Long appId, MessageWindowChatMemory chatMemory, int maxCount);
 
     /**
      * 根据查询条件构造查询包装器
