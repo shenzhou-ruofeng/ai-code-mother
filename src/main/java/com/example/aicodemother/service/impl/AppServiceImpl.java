@@ -7,8 +7,7 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.example.aicodemother.constant.AppConstant;
 import com.example.aicodemother.core.AiCodeGeneratorFacade;
-import com.example.aicodemother.core.parser.CodeParserExecutor;
-import com.example.aicodemother.core.saver.CodeFileSaverExecutor;
+import com.example.aicodemother.core.handler.StreamHandlerExecutor;
 import com.example.aicodemother.exception.BusinessException;
 import com.example.aicodemother.exception.ErrorCode;
 import com.example.aicodemother.exception.ThrowUtils;
@@ -55,49 +54,41 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
     @Resource
     private UserService userService;
     @Resource
-    private AiCodeGeneratorFacade   aiCodeGeneratorFacade;
+    private AiCodeGeneratorFacade aiCodeGeneratorFacade;
     @Resource
     private ChatHistoryService chatHistoryService;
+
+    @Resource
+    private StreamHandlerExecutor streamHandlerExecutor;
 
     @Override
     public Flux<String> chatToGenCode(Long appId, String userMessage, User loginUser) {
         //1.参数校验
-        ThrowUtils.throwIf(appId==null||appId<=0,ErrorCode.PARAMS_ERROR,"应用ID错误");
-        ThrowUtils.throwIf(StrUtil.isBlank(userMessage),ErrorCode.PARAMS_ERROR,"提示词不能为空");
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "应用ID错误");
+        ThrowUtils.throwIf(StrUtil.isBlank(userMessage), ErrorCode.PARAMS_ERROR, "提示词不能为空");
 
         //2.查询应用信息
         App app = this.getById(appId);
-        ThrowUtils.throwIf(app==null,ErrorCode.NOT_FOUND_ERROR ,"应用不存在");
+        ThrowUtils.throwIf(app == null, ErrorCode.NOT_FOUND_ERROR, "应用不存在");
         //3.权限校验，仅本人可以和自己的应用对话
-        if(!app.getUserId().equals(loginUser.getId())){
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"无权限访问该应用");
+        if (!app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限访问该应用");
         }
         //4.获取应用的代码生成类型
         String codeGenType = app.getCodeGenType();
         CodeGenTypeEnum.getEnumByValue(codeGenType);
-        if (codeGenType==null) {
+        if (codeGenType == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "应用代码生成类型错误");
         }
         //5.在调用AI前，先保存用户消息到数据库中
         chatHistoryService.saveUserMessage(appId, loginUser.getId(), userMessage, MessageTypeEnum.USER.getValue());
         //6.调用AI生成代码（SSE流式返回）
-        Flux<String> contentFlux = aiCodeGeneratorFacade.generateAndSaveCodeStream(userMessage, CodeGenTypeEnum.getEnumByValue(codeGenType),appId);
-         //7.收集AI相应的内容，并且在完成后保存记录到对话历史
-        StringBuilder aiResponseBuilder = new StringBuilder();
-        return  contentFlux.map(chunk-> {
-            //实时收集AI相应的内容
-            aiResponseBuilder.append(chunk);
-            return chunk;
-        }).doOnComplete(() -> {
-            //流式返回完成后，保存AI消息到对话历史中
-            String aiResponse = aiResponseBuilder.toString();
-            chatHistoryService.saveAiMessage(appId, loginUser.getId(), aiResponse, MessageTypeEnum.AI.getValue());
-        }).doOnError(error->{
-            //流式返回出错时，保存错误信息到数据库中
-            String errorMessage= "AI回复失败："+error.getMessage();
-            chatHistoryService.saveAiMessage(appId, loginUser.getId(), errorMessage, MessageTypeEnum.ERROR.getValue());
-        });
+        Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(userMessage, CodeGenTypeEnum.getEnumByValue(codeGenType), appId);
+        //7.收集AI相应的内容，并且在完成后保存记录到对话历史
+        return streamHandlerExecutor.doExecute(codeStream, chatHistoryService, appId, loginUser, CodeGenTypeEnum.getEnumByValue(codeGenType));
     }
+
+
 
     @Override
     public String deployApp(Long appId, User loginUser) {
