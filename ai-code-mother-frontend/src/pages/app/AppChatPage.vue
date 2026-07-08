@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -10,11 +10,13 @@ import {
 } from '@/api/appController'
 import { listAppChatHistoryByPage } from '@/api/chatHistoryController'
 import { useLoginUserStore } from '@/stores/loginUser'
-import { getCodeGenTypeLabel } from '@/constants/codeGenType'
+import { formatCodeGenType } from '@/utils/codeGenTypes'
 import aiAvatar from '@/assets/aiAvatar.png'
 import hljs from 'highlight.js'
 import { marked } from 'marked'
 import AppDetailModal from '@/components/AppDetailModal.vue'
+import { API_BASE_URL, DEPLOY_DOMAIN, STATIC_BASE_URL, getStaticPreviewUrl } from '@/config/env'
+import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
 
 // 配置 marked 使用 highlight.js 进行代码高亮
 marked.setOptions({
@@ -101,8 +103,40 @@ const deployModalUrl = ref('')
 // 应用详情弹窗
 const showDetailModal = ref(false)
 
+// 可视化编辑器
+const visualEditor = ref(new VisualEditor({
+  onElementSelected: (elementInfo: ElementInfo) => {
+    console.log('选中元素:', elementInfo)
+  },
+  onElementHover: (elementInfo: ElementInfo) => {
+    // 可在此处添加悬浮提示逻辑
+  },
+}))
+const isEditMode = ref(false)
+const previewIframeRef = ref<HTMLIFrameElement>()
+
+// 切换可视化编辑模式
+const toggleEditMode = () => {
+  isEditMode.value = visualEditor.value.toggleEditMode()
+}
+
+// 清除可视化编辑器选中
+const clearEditorSelection = () => {
+  visualEditor.value.clearSelection()
+}
+
+// iframe 加载完成
+const onIframeLoad = () => {
+  visualEditor.value.onIframeLoad()
+}
+
+// 处理来自 iframe 的消息
+const handleIframeMessage = (event: MessageEvent) => {
+  visualEditor.value.handleIframeMessage(event)
+}
+
 // 代码生成类型中文名映射（使用统一常量）
-const codeGenTypeLabel = computed(() => getCodeGenTypeLabel(appInfo.value.codeGenType))
+const codeGenTypeLabel = computed(() => formatCodeGenType(appInfo.value.codeGenType))
 
 // 打开编辑页
 const goToEdit = () => {
@@ -252,8 +286,7 @@ const sendMessage = async (text?: string, isInit = false) => {
 
   try {
     // 使用 fetch 进行 SSE 流式请求
-    const baseURL = import.meta.env.VITE_API_BASE_URL
-    const url = `${baseURL}/app/chat/gen/code?appId=${appId.value}&userMessage=${encodeURIComponent(msg)}`
+    const url = `${API_BASE_URL}/app/chat/gen/code?appId=${appId.value}&userMessage=${encodeURIComponent(msg)}`
 
     const response = await fetch(url, {
       method: 'GET',
@@ -347,7 +380,7 @@ const showWebPreview = () => {
   if (app.codeGenType && app.id) {
     // 递增 key 强制 Vue 重建 iframe，时间戳防止浏览器缓存
     previewKey.value++
-    previewUrl.value = `${import.meta.env.VITE_API_BASE_URL}/static/${app.codeGenType}_${app.id}/?t=${Date.now()}`
+    previewUrl.value = `${getStaticPreviewUrl(app.codeGenType!, String(app.id))}?t=${Date.now()}`
     showPreview.value = true
   }
 }
@@ -372,6 +405,13 @@ const doDeploy = async () => {
 const openInNewWindow = () => {
   if (previewUrl.value) {
     window.open(previewUrl.value, '_blank')
+  }
+}
+
+// 初始化可视化编辑器
+const initVisualEditor = () => {
+  if (previewIframeRef.value) {
+    visualEditor.value.init(previewIframeRef.value)
   }
 }
 
@@ -432,6 +472,11 @@ watch(messages, () => {
 
 onMounted(() => {
   fetchAppInfo()
+  window.addEventListener('message', handleIframeMessage)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('message', handleIframeMessage)
 })
 </script>
 
@@ -557,18 +602,36 @@ onMounted(() => {
         <!-- 预览头部 -->
         <div v-if="showPreview" class="preview-header">
           <span class="preview-header-title">生成后的网页展示</span>
-          <a-button type="primary" size="small" @click="openInNewWindow">
-            <template #icon>↗</template>
-            新窗口打开
-          </a-button>
+          <div class="preview-header-actions">
+            <a-button
+              :type="isEditMode ? 'primary' : 'default'"
+              size="small"
+              @click="toggleEditMode"
+            >
+              {{ isEditMode ? '退出编辑' : '可视化编辑' }}
+            </a-button>
+            <a-button
+              v-if="isEditMode"
+              size="small"
+              @click="clearEditorSelection"
+            >
+              清除选中
+            </a-button>
+            <a-button type="primary" size="small" @click="openInNewWindow">
+              <template #icon>↗</template>
+              新窗口打开
+            </a-button>
+          </div>
         </div>
         <div v-if="showPreview" class="preview-container">
           <iframe
+            ref="previewIframeRef"
             :key="previewKey"
             :src="previewUrl"
             class="preview-iframe"
             frameborder="0"
             scrolling="auto"
+            @load="onIframeLoad"
           ></iframe>
         </div>
         <div v-else class="preview-empty">
@@ -576,6 +639,7 @@ onMounted(() => {
             <span class="preview-empty-icon">🌐</span>
             <p>生成后的网页展示</p>
             <p class="preview-empty-hint">AI 回复完成后将在此展示网页效果</p>
+            <p class="preview-empty-hint">静态资源基址：{{ STATIC_BASE_URL }}</p>
           </div>
         </div>
       </div>
@@ -601,7 +665,7 @@ onMounted(() => {
       <div class="deploy-modal-content">
         <div class="deploy-success-icon">✅</div>
         <h2 class="deploy-title">网站部署成功！</h2>
-        <p class="deploy-desc">你的网站已经成功部署，可以通过以下链接访问：</p>
+        <p class="deploy-desc">你的网站已经成功部署于 <strong>{{ DEPLOY_DOMAIN }}</strong>，可以通过以下链接访问：</p>
         <div class="deploy-url-box">
           <a-input
             :value="deployModalUrl"
@@ -974,6 +1038,12 @@ onMounted(() => {
   font-size: 14px;
   font-weight: 600;
   color: #333;
+}
+
+.preview-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .preview-container {

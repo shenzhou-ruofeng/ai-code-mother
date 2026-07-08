@@ -11,7 +11,7 @@ public enum CodeGenTypeEnum {
 
     HTML("原生 HTML 模式", "html"),
     MULTI_FILE("原生多文件模式", "multi_file"),
-    VUE_PROJECT("Vue工程模式","vue_priject");
+    VUE_PROJECT("Vue工程模式","vue_project");
 
 
     private final String text;

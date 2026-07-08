@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { API } from '@/api/typings'
+import { formatTime, formatRelativeTime, formatDate } from '@/utils/time'
 
 const props = defineProps<{
   /** 应用信息 */
@@ -56,7 +57,15 @@ const handleDelete = () => {
         </div>
         <div class="detail-row">
           <span class="detail-label">创建时间：</span>
-          <span class="detail-value">{{ app.createTime || '-' }}</span>
+          <span class="detail-value">{{ formatTime(app.createTime) || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">相对时间：</span>
+          <span class="detail-value">{{ formatRelativeTime(app.createTime) || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">创建日期：</span>
+          <span class="detail-value">{{ formatDate(app.createTime) || '-' }}</span>
         </div>
       </div>
       <!-- 操作栏（仅本人或管理员可见） -->

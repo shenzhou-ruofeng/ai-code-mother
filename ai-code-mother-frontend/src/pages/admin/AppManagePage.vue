@@ -13,6 +13,7 @@
           style="width: 180px"
           :options="codeGenTypeOptions"
         />
+        <div class="form-hint">支持：{{ supportedTypeLabels }}</div>
       </a-form-item>
       <a-form-item label="应用ID">
         <a-input v-model:value="searchParams.id" placeholder="输入应用ID" style="width: 180px" />
@@ -36,20 +37,20 @@
           <span v-else>-</span>
         </template>
         <template v-else-if="column.dataIndex === 'codeGenType'">
-          {{ getCodeGenTypeLabel(record.codeGenType) }}
+          {{ isValidCodeGenType(record.codeGenType) ? formatCodeGenType(record.codeGenType) : (record.codeGenType || '-') }}
         </template>
         <template v-else-if="column.dataIndex === 'priority'">
           <a-tag v-if="record.priority === 99" color="gold">精选</a-tag>
           <span v-else>{{ record.priority ?? 0 }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'deployedTime'">
-          {{ record.deployedTime ? dayjs(record.deployedTime).format('YYYY-MM-DD HH:mm:ss') : '-' }}
+          {{ formatTime(record.deployedTime) || '-' }}
         </template>
         <template v-else-if="column.dataIndex === 'createTime'">
-          {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
+          {{ formatTime(record.createTime) }}
         </template>
         <template v-else-if="column.dataIndex === 'updateTime'">
-          {{ dayjs(record.updateTime).format('YYYY-MM-DD HH:mm:ss') }}
+          {{ formatTime(record.updateTime) }}
         </template>
         <template v-else-if="column.dataIndex === 'userName'">
           {{ record.userVO?.userName || record.user?.userName || '-' }}
@@ -73,17 +74,23 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
-import dayjs from 'dayjs'
 import {
   listAppVoByPageByAdmin,
   deleteAppByAdmin,
   updateAppByAdmin,
 } from '@/api/appController'
-import { CODE_GEN_TYPE_OPTIONS, getCodeGenTypeLabel } from '@/constants/codeGenType'
+import { CODE_GEN_TYPE_OPTIONS, CODE_GEN_TYPE_CONFIG, formatCodeGenType, getAllCodeGenTypes, isValidCodeGenType } from '@/utils/codeGenTypes'
+import { formatTime } from '@/utils/time'
 
 const router = useRouter()
 
 const codeGenTypeOptions = CODE_GEN_TYPE_OPTIONS
+
+// 所有代码生成类型（用于展示和校验）
+const allCodeGenTypes = getAllCodeGenTypes()
+
+// 获取支持的类型描述信息
+const supportedTypeLabels = Object.values(CODE_GEN_TYPE_CONFIG).map(c => c.label).join('、')
 
 const columns = [
   {
@@ -243,5 +250,11 @@ onMounted(() => {
   padding: 20px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+}
+
+.form-hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
 }
 </style>

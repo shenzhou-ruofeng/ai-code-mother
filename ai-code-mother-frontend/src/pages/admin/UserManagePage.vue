@@ -31,7 +31,7 @@
         </div>
       </template>
       <template v-else-if="column.dataIndex === 'createTime'">
-        {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
+        {{ formatTime(record.createTime) }}
       </template>
       <template v-else-if="column.key === 'action'">
         <a-button danger @click="doDelete(record.id)">删除</a-button>
@@ -44,8 +44,8 @@
 import {computed, onMounted, reactive, ref} from "vue";
 import {listUserVoByPage, deleteUser} from "@/api/userController.ts";
 import {message} from "ant-design-vue";
-import dayjs from "dayjs";
 import {useLoginUserStore} from "@/stores/loginUser.ts";
+import { formatTime } from '@/utils/time'
 
 
 

@@ -12,7 +12,9 @@ import {
 } from '@/api/appController'
 import { uploadFile } from '@/api/fileController'
 import { useLoginUserStore } from '@/stores/loginUser'
-import { getCodeGenTypeLabel } from '@/constants/codeGenType'
+import { getDeployUrl } from '@/config/env'
+import { formatCodeGenType } from '@/utils/codeGenTypes'
+import { formatTime } from '@/utils/time'
 
 const route = useRoute()
 const router = useRouter()
@@ -69,13 +71,13 @@ const handleUpload: UploadProps['customRequest'] = async (options) => {
 // 部署链接
 const deployUrl = computed(() => {
   if (appInfo.value.deployKey) {
-    return `${import.meta.env.VITE_API_BASE_URL}/static/${appInfo.value.deployKey}/`
+    return getDeployUrl(appInfo.value.deployKey)
   }
   return ''
 })
 
 // 代码生成类型中文名映射（使用统一常量）
-const codeGenTypeLabel = computed(() => getCodeGenTypeLabel(appInfo.value.codeGenType))
+const codeGenTypeLabel = computed(() => formatCodeGenType(appInfo.value.codeGenType))
 
 // 获取应用信息
 const fetchAppInfo = async () => {
@@ -260,11 +262,11 @@ onMounted(() => {
           </div>
           <div class="info-row">
             <span class="info-label">创建时间</span>
-            <span class="info-value">{{ appInfo.createTime || '-' }}</span>
+            <span class="info-value">{{ formatTime(appInfo.createTime) || '-' }}</span>
           </div>
           <div class="info-row" v-if="appInfo.deployedTime">
             <span class="info-label">部署时间</span>
-            <span class="info-value">{{ appInfo.deployedTime }}</span>
+            <span class="info-value">{{ formatTime(appInfo.deployedTime) }}</span>
           </div>
           <div class="info-row">
             <span class="info-label">创建者</span>
@@ -275,7 +277,7 @@ onMounted(() => {
           </div>
           <div class="info-row">
             <span class="info-label">更新时间</span>
-            <span class="info-value">{{ appInfo.updateTime || '-' }}</span>
+            <span class="info-value">{{ formatTime(appInfo.updateTime) || '-' }}</span>
           </div>
           <div class="info-row">
             <span class="info-label">访问链接</span>

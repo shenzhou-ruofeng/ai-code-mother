@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { message } from 'ant-design-vue'
+import { getDeployUrl } from '@/config/env'
 
 const props = defineProps<{
   app: API.AppVO
@@ -35,7 +36,7 @@ const handleChat = (e: Event) => {
 const handleWork = (e: Event) => {
   e.stopPropagation()
   if (props.app.deployKey) {
-    window.open(`${import.meta.env.VITE_API_BASE_URL}/static/${props.app.deployKey}/`, '_blank')
+    window.open(getDeployUrl(props.app.deployKey), '_blank')
   } else {
     message.info('该应用尚未部署')
   }

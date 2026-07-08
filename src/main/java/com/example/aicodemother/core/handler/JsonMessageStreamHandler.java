@@ -5,13 +5,17 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.example.aicodemother.ai.model.message.*;
+import com.example.aicodemother.constant.AppConstant;
+import com.example.aicodemother.core.builder.VueProjectBuilder;
 import com.example.aicodemother.model.entity.User;
 import com.example.aicodemother.model.enums.MessageTypeEnum;
 import com.example.aicodemother.service.ChatHistoryService;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
+import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -22,6 +26,9 @@ import java.util.Set;
 @Slf4j
 @Component
 public class JsonMessageStreamHandler {
+
+    @Resource
+    private VueProjectBuilder vueProjectBuilder;
 
     /**
      * 处理 TokenStream（VUE_PROJECT）
@@ -50,6 +57,8 @@ public class JsonMessageStreamHandler {
                     // 流式响应完成后，添加 AI 消息到对话历史
                     String aiResponse = chatHistoryStringBuilder.toString();
                     chatHistoryService.saveAiMessage(appId, loginUser.getId(), aiResponse, MessageTypeEnum.AI.getValue());
+                    String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + File.separator + "vue_project_" + appId;
+                    vueProjectBuilder.buildProjectAsync(projectPath); // 异步构建 Vue 项目
                 })
                 .doOnError(error -> {
                     // 如果AI回复失败，也要记录错误消息
@@ -88,18 +97,24 @@ public class JsonMessageStreamHandler {
             }
             case TOOL_EXECUTED -> {
                 ToolExecutedMessage toolExecutedMessage = JSONUtil.toBean(chunk, ToolExecutedMessage.class);
-                JSONObject jsonObject = JSONUtil.parseObj(toolExecutedMessage.getArguments());
-                String relativeFilePath = jsonObject.getStr("relativeFilePath");
-                String suffix = FileUtil.getSuffix(relativeFilePath);
-                String content = jsonObject.getStr("content");
-                String result = String.format("""
-                        [工具调用] 写入文件 %s
-                        ```%s
-                        %s
-                        ```
-                        """, relativeFilePath, suffix, content);
-                // 输出前端和要持久化的内容
-                String output = String.format("\n\n%s\n\n", result);
+                String output;
+                try {
+                    JSONObject jsonObject = JSONUtil.parseObj(toolExecutedMessage.getArguments());
+                    String relativeFilePath = jsonObject.getStr("relativeFilePath");
+                    String suffix = FileUtil.getSuffix(relativeFilePath);
+                    String content = jsonObject.getStr("content");
+                    String result = String.format("""
+                            [工具调用] 写入文件 %s
+                            ```%s
+                            %s
+                            ```
+                            """, relativeFilePath, suffix, content);
+                    output = String.format("\n\n%s\n\n", result);
+                } catch (Exception e) {
+                    log.error("解析工具调用参数失败: {}", e.getMessage());
+                    output = String.format("\n\n[工具调用] 写入文件失败: %s\n\n",
+                            toolExecutedMessage.getResult());
+                }
                 chatHistoryStringBuilder.append(output);
                 return output;
             }
