@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { API } from '@/api/typings'
 import { formatTime, formatRelativeTime, formatDate } from '@/utils/time'
+import { formatCodeGenType } from '@/utils/codeGenTypes'
 
 const props = defineProps<{
   /** 应用信息 */
@@ -16,6 +18,8 @@ const emit = defineEmits<{
   (e: 'edit'): void
   (e: 'delete'): void
 }>()
+
+const codeGenTypeLabel = computed(() => formatCodeGenType(props.app.codeGenType))
 
 const handleClose = () => {
   emit('update:visible', false)
@@ -54,6 +58,10 @@ const handleDelete = () => {
             <a-avatar :size="28" :src="app.userVO?.userAvatar" class="detail-avatar" />
             <span class="detail-user-name">{{ app.userVO?.userName || '无名' }}</span>
           </div>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">生成类型：</span>
+          <span class="detail-value">{{ codeGenTypeLabel }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">创建时间：</span>

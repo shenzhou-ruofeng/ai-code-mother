@@ -7,6 +7,7 @@ import {
   deployApp,
   chatToGenCode,
   deleteApp,
+  downloadAppCode,
 } from '@/api/appController'
 import { listAppChatHistoryByPage } from '@/api/chatHistoryController'
 import { useLoginUserStore } from '@/stores/loginUser'
@@ -96,6 +97,9 @@ const previewLoading = ref(false)
 
 // 部署
 const deploying = ref(false)
+
+// 下载代码
+const downloading = ref(false)
 const deployedUrl = ref('')
 const showDeployModal = ref(false)
 const deployModalUrl = ref('')
@@ -104,9 +108,10 @@ const deployModalUrl = ref('')
 const showDetailModal = ref(false)
 
 // 可视化编辑器
+const selectedElements = ref<ElementInfo[]>([])
 const visualEditor = ref(new VisualEditor({
-  onElementSelected: (elementInfo: ElementInfo) => {
-    console.log('选中元素:', elementInfo)
+  onSelectionChange: (elements: ElementInfo[]) => {
+    selectedElements.value = elements
   },
   onElementHover: (elementInfo: ElementInfo) => {
     // 可在此处添加悬浮提示逻辑
@@ -117,16 +122,30 @@ const previewIframeRef = ref<HTMLIFrameElement>()
 
 // 切换可视化编辑模式
 const toggleEditMode = () => {
-  isEditMode.value = visualEditor.value.toggleEditMode()
+  const newMode = visualEditor.value.toggleEditMode()
+  isEditMode.value = newMode
+  if (!newMode) {
+    // 退出编辑模式时清理选中
+    selectedElements.value = []
+  }
 }
 
 // 清除可视化编辑器选中
 const clearEditorSelection = () => {
-  visualEditor.value.clearSelection()
+  visualEditor.value.clearAllSelections()
+  selectedElements.value = []
+}
+
+// 移除单个选中元素
+const removeSelectedElement = (selector: string) => {
+  visualEditor.value.removeSelectedElement(selector)
 }
 
 // iframe 加载完成
 const onIframeLoad = () => {
+  if (previewIframeRef.value) {
+    visualEditor.value.init(previewIframeRef.value)
+  }
   visualEditor.value.onIframeLoad()
 }
 
@@ -263,16 +282,41 @@ const handleEnterSend = () => {
 // 发送消息
 const sendMessage = async (text?: string, isInit = false) => {
   if (sending.value) return
-  const msg = text || userMessage.value.trim()
-  if (!msg) {
+  const rawMsg = text || userMessage.value.trim()
+  if (!rawMsg) {
     message.warning('请输入消息')
     return
   }
+
+  // 如果有可视化编辑选中的元素，附加到提示词中
+  let msg = rawMsg
+  if (selectedElements.value.length > 0 && !isInit) {
+    const elementsDesc = selectedElements.value
+      .map((el, i) => {
+        const parts = [`元素${i + 1}：<${el.tagName.toLowerCase()}>`]
+        if (el.id) parts.push(`id="${el.id}"`)
+        if (el.className) parts.push(`class="${el.className}"`)
+        if (el.textContent) parts.push(`文本内容：${el.textContent}`)
+        parts.push(`选择器：${el.selector}`)
+        return parts.join('，')
+      })
+      .join('；')
+    msg = `${rawMsg}\n\n请修改以下选中的元素：${elementsDesc}`
+  }
+
   if (!isInit) {
     userMessage.value = ''
     // 强制 Vue 重建 textarea 组件，彻底清除 ant-design-vue 内部状态
     textareaKey.value++
   }
+
+  // 退出编辑模式并清除选中
+  if (isEditMode.value) {
+    visualEditor.value.toggleEditMode()
+    isEditMode.value = false
+  }
+  selectedElements.value = []
+  visualEditor.value.clearAllSelections()
 
   // 添加用户消息
   messages.value.push({ role: 'user', content: msg })
@@ -401,17 +445,65 @@ const doDeploy = async () => {
   deploying.value = false
 }
 
+// 下载应用代码
+const doDownloadCode = async () => {
+  downloading.value = true
+  try {
+    const url = `${API_BASE_URL}/app/download/${appId.value}`
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+    })
+
+    // 检查 HTTP 状态码
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null)
+      message.error(errorData?.message || '下载失败')
+      return
+    }
+
+    // 校验响应是否为 ZIP 类型，防止后端返回 JSON 错误被误存为压缩包
+    const contentType = response.headers.get('Content-Type') || ''
+    if (!contentType.includes('application/zip')) {
+      // 尝试将响应体解析为 JSON 错误信息
+      const errorData = await response.json().catch(() => null)
+      message.error(errorData?.message || '下载失败：服务器返回了非 ZIP 格式的数据')
+      return
+    }
+
+    // 从 Content-Disposition 响应头提取文件名
+    const disposition = response.headers.get('Content-Disposition')
+    let filename = 'download.zip'
+    if (disposition) {
+      const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+      if (match && match[1]) {
+        filename = match[1].replace(/['"]/g, '')
+      }
+    }
+
+    // 创建 Blob 并触发浏览器下载
+    const blob = await response.blob()
+    const blobUrl = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(blobUrl)
+
+    message.success('代码下载成功')
+  } catch (error: any) {
+    message.error('下载失败：' + (error.message || '未知错误'))
+  } finally {
+    downloading.value = false
+  }
+}
+
 // 新窗口打开预览网页
 const openInNewWindow = () => {
   if (previewUrl.value) {
     window.open(previewUrl.value, '_blank')
-  }
-}
-
-// 初始化可视化编辑器
-const initVisualEditor = () => {
-  if (previewIframeRef.value) {
-    visualEditor.value.init(previewIframeRef.value)
   }
 }
 
@@ -492,6 +584,9 @@ onUnmounted(() => {
             <DownOutlined />
           </a>
         </a-dropdown>
+        <a-tag v-if="codeGenTypeLabel" color="blue" class="code-gen-type-tag">
+          {{ codeGenTypeLabel }}
+        </a-tag>
       </div>
       <div class="chat-header-right">
         <a-button
@@ -505,6 +600,13 @@ onUnmounted(() => {
         <a-button @click="showDetailModal = true">
           <template #icon>ℹ️</template>
           应用详情
+        </a-button>
+        <a-button
+          :loading="downloading"
+          @click="doDownloadCode"
+        >
+          <template #icon>📥</template>
+          下载代码
         </a-button>
         <a-button
           type="primary"
@@ -568,6 +670,38 @@ onUnmounted(() => {
           <div v-if="isReadOnly" class="view-mode-tooltip">
             无法在别人的作品下对话哦~
           </div>
+          <!-- 可视化编辑选中元素提示 -->
+          <div v-if="selectedElements.length > 0" class="selected-elements-alerts">
+            <a-alert
+              v-for="el in selectedElements"
+              :key="el.selector"
+              type="info"
+              closable
+              class="element-alert"
+              @close="removeSelectedElement(el.selector)"
+            >
+              <template #message>
+                <span class="element-alert-content">
+                  <a-tag color="blue">&lt;{{ el.tagName.toLowerCase() }}&gt;</a-tag>
+                  <span v-if="el.id" class="element-alert-detail">#{{ el.id }}</span>
+                  <span v-if="el.className" class="element-alert-detail">.{{ el.className.split(' ').filter(Boolean).join('.') }}</span>
+                  <span v-if="el.textContent" class="element-alert-text">"{{ el.textContent.length > 30 ? el.textContent.slice(0, 30) + '...' : el.textContent }}"</span>
+                </span>
+              </template>
+            </a-alert>
+          </div>
+          <!-- 编辑模式提示 -->
+          <a-alert
+            v-if="isEditMode"
+            type="success"
+            closable
+            class="edit-mode-alert"
+            @close="toggleEditMode"
+          >
+            <template #message>
+              可视化编辑模式已开启，在右侧网页中点击元素即可选中
+            </template>
+          </a-alert>
           <div class="chat-input-wrapper" :class="{ 'input-disabled': isReadOnly }">
             <a-textarea
               :key="textareaKey"
@@ -580,7 +714,15 @@ onUnmounted(() => {
               @keydown.enter.exact.prevent="handleEnterSend"
             />
             <div class="chat-input-actions">
-              <div />
+              <a-button
+                :type="isEditMode ? 'primary' : 'default'"
+                size="small"
+                class="edit-mode-toggle-btn"
+                :disabled="sending || isReadOnly || !showPreview"
+                @click="toggleEditMode"
+              >
+                {{ isEditMode ? '退出编辑' : '可视化编辑' }}
+              </a-button>
               <a-button
                 type="primary"
                 shape="circle"
@@ -604,18 +746,11 @@ onUnmounted(() => {
           <span class="preview-header-title">生成后的网页展示</span>
           <div class="preview-header-actions">
             <a-button
-              :type="isEditMode ? 'primary' : 'default'"
-              size="small"
-              @click="toggleEditMode"
-            >
-              {{ isEditMode ? '退出编辑' : '可视化编辑' }}
-            </a-button>
-            <a-button
-              v-if="isEditMode"
+              v-if="isEditMode && selectedElements.length > 0"
               size="small"
               @click="clearEditorSelection"
             >
-              清除选中
+              清除选中 ({{ selectedElements.length }})
             </a-button>
             <a-button type="primary" size="small" @click="openInNewWindow">
               <template #icon>↗</template>
@@ -755,6 +890,12 @@ onUnmounted(() => {
   font-weight: 600;
   color: #1a1a2e;
   text-decoration: none;
+}
+
+.code-gen-type-tag {
+  margin-left: 4px;
+  font-size: 12px;
+  line-height: 20px;
 }
 
 .chat-header-right {
@@ -974,6 +1115,60 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-top: 8px;
+}
+
+.edit-mode-toggle-btn {
+  flex-shrink: 0;
+}
+
+/* 选中元素提示列表 */
+.selected-elements-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.element-alert {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.element-alert :deep(.ant-alert-message) {
+  font-size: 12px;
+}
+
+.element-alert-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.element-alert-detail {
+  color: #555;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 11px;
+}
+
+.element-alert-text {
+  color: #888;
+  font-style: italic;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 编辑模式提示 */
+.edit-mode-alert {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.edit-mode-alert :deep(.ant-alert-message) {
+  font-size: 12px;
 }
 
 .send-btn {
