@@ -31,6 +31,13 @@ public interface AppService extends IService<App> {
      */
     Flux<String> chatToGenCode(Long appId, String userMessage, User loginUser);
 
+    /**
+     * 创建应用
+     * @param appAddRequest
+     * @param loginUser
+     * @return
+     */
+    Long createApp(AppAddRequest appAddRequest, User loginUser);
 
     /**
      * 应用部署
