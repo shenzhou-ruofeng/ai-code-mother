@@ -1,6 +1,10 @@
+|CODE_EDIT_BLOCK|g:\IdeaProjects\ai-code-mother\.gitignore
 ###CUSTOM###
 tmp
 application-local.yml
+node_modules/
+.qoder/
+cookies.txt
 
 
 HELP.md
@@ -36,3 +40,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Frontend dependencies ###
+node_modules/
+ai-code-mother-frontend/node_modules/
+
+### Build output ###
+ai-code-mother-frontend/dist/
+
+### Upload & temp files ###
+tmp/
+*.exe
+cookies.txt
