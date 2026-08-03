@@ -1,0 +1,14 @@
+schema_version: 1
+module_path: error_handling
+title: 统一异常处理与错误码规范
+scope: []
+source_files:
+    - src/main/java/com/example/aicodemother/exception/ErrorCode.java
+    - src/main/java/com/example/aicodemother/exception/BusinessException.java
+    - src/main/java/com/example/aicodemother/exception/GlobalExceptionHandler.java
+    - src/main/java/com/example/aicodemother/exception/ThrowUtils.java
+    - src/main/java/com/example/aicodemother/common/BaseResponse.java
+    - src/main/java/com/example/aicodemother/common/ResultUtils.java
+    - ai-code-mother-frontend/src/request.ts
+depends_on: []
+related_to: []

@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: logging_system
+title: 日志系统
+scope: []
+source_files:
+    - src/main/java/com/example/aicodemother/controller/AppController.java
+    - src/main/java/com/example/aicodemother/exception/GlobalExceptionHandler.java
+    - src/main/java/com/example/aicodemother/core/AiCodeGeneratorFacade.java
+    - src/main/resources/application-local.yml
+    - pom.xml
+depends_on: []
+related_to: []

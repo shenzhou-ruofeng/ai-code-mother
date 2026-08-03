@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: dependency_management
+title: 全栈依赖管理与版本控制策略
+scope: []
+source_files:
+    - pom.xml
+    - .mvn/wrapper/maven-wrapper.properties
+    - ai-code-mother-frontend/package.json
+    - ai-code-mother-frontend/package-lock.json
+    - ai-code-mother-frontend/openapi2ts.config.ts
+depends_on: []
+related_to: []
