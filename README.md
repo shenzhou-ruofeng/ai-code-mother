@@ -54,13 +54,25 @@
 
 ## 🖼️ 界面预览
 
+> 以下截图来自项目实际运行环境（真实数据）
+
 <div align="center">
 
-![主页原型](ai-code-mother-frontend/原型图1.png)
+**🏠 主页** — AI 应用广场与快捷生成入口
 
-![应用对话原型](ai-code-mother-frontend/原型图2.png)
+![主页](docs/screenshots/home.png)
 
-![应用编辑原型](ai-code-mother-frontend/原型图3.png)
+**💬 应用对话页** — 左侧对话流，右侧实时网页预览
+
+![应用对话页](docs/screenshots/chat.png)
+
+**✏️ 应用编辑页** — 应用信息与部署配置管理
+
+![应用编辑页](docs/screenshots/edit.png)
+
+**🔐 登录页**
+
+![登录页](docs/screenshots/login.png)
 
 </div>
 
